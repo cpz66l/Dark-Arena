@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Game.Combat;
 
 namespace Game.Player
 {
@@ -7,10 +8,13 @@ namespace Game.Player
     public sealed class InputReader : MonoBehaviour
     {
         private ArenaPlayerController controller;
+        private PlayerWeapon weapon;
+
         private InputAction move;
         private InputAction aim;
         private InputAction roll;
-
+        private InputAction fire;
+        
         private void Awake()
         {
             controller = GetComponent<ArenaPlayerController>();
@@ -21,9 +25,13 @@ namespace Game.Player
             // 等 PlayerInput 启用后，读取它实际管理的 Actions 实例。
             InputActionAsset actions = GetComponent<PlayerInput>().actions;
             InputActionMap gameplay = actions?.FindActionMap("Gameplay");
+
             move = gameplay.FindAction("Move");
             aim = gameplay.FindAction("Aim");
             roll = gameplay.FindAction("Roll");
+            fire = gameplay.FindAction("Fire");
+
+            weapon = GetComponentInChildren<PlayerWeapon>();
 
             if (move == null || aim == null || roll == null)
             {
@@ -40,10 +48,15 @@ namespace Game.Player
                 return;
             }
 
+            bool rollPressed = roll.WasPressedThisFrame();
+
             controller.ApplyInput(
                 move.ReadValue<Vector2>(),
                 aim.ReadValue<Vector2>(),
-                roll.WasPressedThisFrame());
+                rollPressed);
+
+            if (!rollPressed && fire != null && weapon != null && fire.WasPressedThisFrame())
+                weapon.RequestFire();
         }
 
         private void OnDisable()
