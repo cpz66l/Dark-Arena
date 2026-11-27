@@ -5032,6 +5032,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 882c2144fab82e9469b2f0f23b9aa952, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  flyState: Base Layer.fly
+  wallHitState: Base Layer.hit_collider
+  targetHitState: Base Layer.hit
   wallMask:
     serializedVersion: 2
     m_Bits: 256
@@ -5093,7 +5096,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 2100000, guid: 4c4ab76d65a8bb24d98ad74d0f0b203b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

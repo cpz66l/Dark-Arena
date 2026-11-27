@@ -9,6 +9,7 @@ namespace Game.Player
         private static readonly int Run = Animator.StringToHash("Base Layer.neo2_run");
         private static readonly int Roll = Animator.StringToHash("Base Layer.neo2_avoid");
         private static readonly int Fire = Animator.StringToHash("Base Layer.neo2_attack_do");
+        private static readonly int Death = Animator.StringToHash("Base Layer.neo2_dead");
 
         [SerializeField] private ArenaPlayerController controller;
         [SerializeField] private AnimationClip rollClip;
@@ -37,6 +38,9 @@ namespace Game.Player
 
         private void Update()
         {
+            if (currentState == Death) 
+                return;
+
             if (controller.IsRolling)
             {
                 fireUntil = 0f;//翻滚时取消开火状态
@@ -61,7 +65,7 @@ namespace Game.Player
 
         public bool TryPlayFire()
         {
-            if (controller.IsRolling || IsFiring)
+            if (!isActiveAndEnabled || currentState == Death || controller.IsRolling || IsFiring)
                 return false;
 
             if (fireClip == null)
@@ -74,6 +78,14 @@ namespace Game.Player
             animator.Play(Fire, 0, 0f);
             currentState = Fire;
             return true;
+        }
+
+        public void PlayDeath()
+        {
+            fireUntil = 0f;
+            currentState = Death;
+            animator.speed = 1f; 
+            animator.Play(Death, 0, 0f);
         }
     }
 }

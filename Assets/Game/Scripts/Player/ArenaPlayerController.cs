@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Game.Player
 {
     //玩家控制器
+    [DefaultExecutionOrder(-10)]// 设置脚本默认执行顺序，确保在其他组件之前执行
     [RequireComponent(typeof(Rigidbody2D))]
     public sealed class ArenaPlayerController : MonoBehaviour
     {
@@ -15,6 +16,7 @@ namespace Game.Player
         [SerializeField] private float rotationSpeed = 10f;
 
         private Rigidbody2D body;
+        private CameraFollow cameraFollow;
         private Vector2 moveInput;
         private Vector2 aimDirection;
         private Vector2 queuedRollDirection;
@@ -36,6 +38,8 @@ namespace Game.Player
                 enabled = false;
                 return;
             }
+
+            cameraFollow = aimCamera.GetComponent<CameraFollow>();
 
             aimDirection = aimPivot.up;
         }
@@ -62,7 +66,12 @@ namespace Game.Player
             float depth = aimCamera.WorldToScreenPoint(aimPivot.position).z;
             Vector3 screenPoint = new Vector3(pointerPosition.x, pointerPosition.y, depth);
             //求玩家位置与鼠标位置的偏移向量
-            Vector2 offset = aimCamera.ScreenToWorldPoint(screenPoint) - aimPivot.position;
+            Vector3 aimPoint = aimCamera.ScreenToWorldPoint(screenPoint);
+            if (cameraFollow != null)
+                aimPoint -= cameraFollow.AppliedShakeOffset;
+
+            Vector2 offset = aimPoint - aimPivot.position;
+
             if (offset.sqrMagnitude < 0.0001f)
                 return;
             aimDirection = offset.normalized;//获取瞄准方向向量
@@ -76,30 +85,36 @@ namespace Game.Player
         private void FixedUpdate()
         {
             float step = Time.fixedDeltaTime;
-            rollCooldownRemaining = Mathf.Max(0f, rollCooldownRemaining - step);// 翻滚冷却计时
+
+            // 扣除上一次已完成的物理步，让翻滚末步的碰撞也受保护。
+            if (IsRolling)
+            {
+                rollTimeRemaining -= step;
+                if (rollTimeRemaining <= 0f)
+                    EndRoll();
+            }
+
+            rollCooldownRemaining = Mathf.Max(0f, rollCooldownRemaining - step);
 
             if (rollQueued)
             {
                 rollQueued = false;
-                if (rollTimeRemaining <= 0f && rollCooldownRemaining <= 0f)
+                if (!IsRolling && rollCooldownRemaining <= 0f)
                 {
                     rollDirection = queuedRollDirection;
                     rollTimeRemaining = rollDuration;
                 }
             }
 
-            //如果不处于翻滚期间，则该帧处理移动逻辑,否则处理翻滚逻辑
-            if (rollTimeRemaining <= 0f)
-            {
-                body.velocity = moveInput * moveSpeed;
-                return;
-            }
+            body.velocity = IsRolling ? rollDirection * rollSpeed : moveInput * moveSpeed;
+        }
 
-
-            body.velocity = rollDirection * (rollSpeed );
-            rollTimeRemaining -= step;
-            if (rollTimeRemaining <= 0f)
-                EndRoll();
+        public void StopControl()
+        {
+            ClearInput();
+            rollTimeRemaining = 0f;
+            body.velocity = Vector2.zero;
+            enabled = false;
         }
 
         private void EndRoll()

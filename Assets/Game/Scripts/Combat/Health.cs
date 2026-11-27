@@ -32,6 +32,8 @@ namespace Game.Combat
         [SerializeField] private CombatTeam team = CombatTeam.Enemy;
         [SerializeField] private int maxHealth = 30;
 
+        private Func<bool> damageBlocker;
+
         //对外开放的属性
         public int MaxHealth => maxHealth;
         public int CurrentHealth { get; private set; }
@@ -39,6 +41,10 @@ namespace Game.Combat
 
         public event Action<int, int> HealthChanged;
         public event Action<DamageInfo> Died;
+        public event Action<DamageInfo> Damaged;
+
+        //通过委托设置伤害拦截器，返回 true 则拦截伤害
+        public void SetDamageBlocker(Func<bool> blocker) => damageBlocker = blocker;
 
         private void Awake()
         {
@@ -48,7 +54,8 @@ namespace Game.Combat
         //供外部调用的伤害应用方法
         public bool TryApplyDamage(DamageInfo damage)
         {
-            if (IsDead || damage.Amount <= 0 || damage.SourceTeam == team)
+            if (IsDead || damage.Amount <= 0 || damage.SourceTeam == team ||
+                damageBlocker?.Invoke() == true)
                 return false;
 
             CurrentHealth = Mathf.Max(0, CurrentHealth - damage.Amount);
@@ -56,6 +63,7 @@ namespace Game.Combat
             // 先写入零血，再通知监听者，重复命中会被 IsDead 拦住。
             bool died = IsDead;
             HealthChanged?.Invoke(CurrentHealth, maxHealth);
+            Damaged?.Invoke(damage);
 
             if (died)
                 Died?.Invoke(damage);

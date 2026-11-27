@@ -6,9 +6,14 @@ namespace Game.Combat
 {
     public sealed class PlayerProjectile : MonoBehaviour
     {
-        private static readonly int Fly = Animator.StringToHash("Base Layer.fly");
-        private static readonly int HitWall = Animator.StringToHash("Base Layer.hit_collider");
-        private static readonly int HitTarget = Animator.StringToHash("Base Layer.hit");
+        // 让敌人的 Animator 通过编辑面板也能使用同样的状态机
+        [SerializeField] private string flyState = "Base Layer.fly";
+        [SerializeField] private string wallHitState = "Base Layer.hit_collider";
+        [SerializeField] private string targetHitState = "Base Layer.hit";
+
+        private int flyHash;
+        private int wallHitHash;
+        private int targetHitHash;
 
         [SerializeField] private LayerMask wallMask;
         [SerializeField] private LayerMask targetMask;
@@ -30,6 +35,10 @@ namespace Game.Combat
 
         private void Awake()
         {
+            flyHash = Animator.StringToHash(flyState);
+            wallHitHash = Animator.StringToHash(wallHitState);
+            targetHitHash = Animator.StringToHash(targetHitState);
+
             animator = GetComponent<Animator>();
             particles = GetComponentsInChildren<ParticleSystem>(true);
         }
@@ -46,7 +55,7 @@ namespace Game.Combat
             flying = true;
 
             gameObject.SetActive(true);
-            animator.Play(Fly, 0, 0f);
+            animator.Play(flyHash, 0, 0f);
             animator.Update(0f);
 
             // 枪口可能越过近处的墙或目标，因此也要扫这一段。
@@ -94,8 +103,9 @@ namespace Game.Combat
             impactLeft = impactDuration;
             transform.position = new Vector3(hit.point.x, hit.point.y, transform.position.z);
 
-            bool isWall = wallMask.value == hit.collider.gameObject.layer;
-            animator.Play(isWall ? HitWall : HitTarget, 0, 0f);
+            int hitlayer = 1 << hit.collider.gameObject.layer; 
+            bool isWall = (wallMask.value & hitlayer) != 0;
+            animator.Play(isWall ? wallHitHash : targetHitHash, 0, 0f);
 
             if (!isWall)
             {
