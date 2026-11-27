@@ -1,4 +1,5 @@
 using Game.Player;
+using Game.Pooling;
 using UnityEngine;
 
 namespace Game.Combat
@@ -8,6 +9,8 @@ namespace Game.Combat
         [SerializeField] private Transform aimPivot;
         [SerializeField] private Transform muzzle;
         [SerializeField] private PlayerProjectile projectilePrefab;
+        [SerializeField] private PrefabPool projectilePool;
+        [SerializeField] private int damage = 10;
 
         private PlayerActionPlayer actionPlayer;
         private bool shotPending;
@@ -15,7 +18,9 @@ namespace Game.Combat
         private void Awake()
         {
             actionPlayer = GetComponentInParent<PlayerActionPlayer>();
-            if (actionPlayer == null || aimPivot == null || muzzle == null || projectilePrefab == null)
+            if (actionPlayer == null || aimPivot == null || 
+                muzzle == null || projectilePrefab == null ||
+                projectilePool == null)
             {
                 enabled = false;
             }
@@ -39,9 +44,9 @@ namespace Game.Combat
             Quaternion rotation = Quaternion.Euler(0f, 0f, angle);
 
             PlayerProjectile projectile =
-                Instantiate(projectilePrefab, muzzle.position, rotation);
+                projectilePool.RentInactive(projectilePrefab, muzzle.position, rotation);
 
-            projectile.Launch(direction, aimPivot.position);
+            projectile.Launch(projectilePool, direction, aimPivot.position, damage, CombatTeam.Player);
         }
 
         private void OnDisable()

@@ -5035,9 +5035,12 @@ MonoBehaviour:
   wallMask:
     serializedVersion: 2
     m_Bits: 256
+  targetMask:
+    serializedVersion: 2
+    m_Bits: 128
   speed: 16
   flightLifetime: 1.25
-  wallEffectDuration: 2.05
+  impactDuration: 2.05
 --- !u!1 &3714266601178563340
 GameObject:
   m_ObjectHideFlags: 0
