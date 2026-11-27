@@ -2,11 +2,18 @@ using UnityEngine;
 
 namespace Game.Player
 {
+    [RequireComponent(typeof(Camera))]
     public sealed class CameraFollow : MonoBehaviour
     {
+        // Arena 地面以世界原点为中心，大小为 48 × 34。
+        private const float MapHalfWidth = 24f;
+        private const float MapHalfHeight = 17f;
+
         [SerializeField] private Transform target;
         [SerializeField] private float smoothSpeed = 0.125f;
 
+        private Camera followCamera;
+        private float defaultOrthographicSize;
         private Vector3 followPosition;
         private float shakeStartedAt;
         private float shakeDuration;
@@ -16,7 +23,10 @@ namespace Game.Player
 
         private void Awake()
         {
+            followCamera = GetComponent<Camera>();
+            defaultOrthographicSize = followCamera.orthographicSize;
             followPosition = transform.position;
+
             if (target == null)
                 enabled = false;
         }
@@ -30,13 +40,34 @@ namespace Game.Player
 
         private void LateUpdate()
         {
+            float aspect = followCamera.aspect;
+            float maxHalfHeight = Mathf.Min(MapHalfHeight, MapHalfWidth / aspect);
+            float halfHeight = Mathf.Min(defaultOrthographicSize, maxHalfHeight);
+
+            if (followCamera.orthographicSize != halfHeight)
+                followCamera.orthographicSize = halfHeight;
+
+            // 从地图半宽、半高中扣除视野半宽、半高，得到相机中心的活动范围。
+            float limitX = Mathf.Max(0f, MapHalfWidth - halfHeight * aspect);
+            float limitY = MapHalfHeight - halfHeight;
+
             Vector3 destination = target.position;
             destination.z = followPosition.z;
+            followPosition = ClampToMap(
+                Vector3.Lerp(followPosition, destination, smoothSpeed), limitX, limitY);
 
-            // 平滑跟随只读基准位置，震动仅叠加到最终画面。
-            followPosition = Vector3.Lerp(followPosition, destination, smoothSpeed);
-            AppliedShakeOffset = SampleShake();
-            transform.position = followPosition + AppliedShakeOffset;
+            // 震动也受边界限制，瞄准只补偿实际发生的相机偏移。
+            Vector3 visiblePosition = ClampToMap(
+                followPosition + SampleShake(), limitX, limitY);
+            AppliedShakeOffset = visiblePosition - followPosition;
+            transform.position = visiblePosition;
+        }
+
+        private static Vector3 ClampToMap(Vector3 position, float limitX, float limitY)
+        {
+            position.x = Mathf.Clamp(position.x, -limitX, limitX);
+            position.y = Mathf.Clamp(position.y, -limitY, limitY);
+            return position;
         }
 
         private Vector3 SampleShake()
