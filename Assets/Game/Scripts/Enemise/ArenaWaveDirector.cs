@@ -17,8 +17,7 @@ namespace Game.Enemies
         [SerializeField] private ArenaEnemySpawner spawner;
         [Min(0.02f)]
         [SerializeField] private float spawnInterval = 0.25f;
-        [SerializeField]
-        private WaveSettings[] waves =
+        [SerializeField] private WaveSettings[] waves =
         {
             new WaveSettings { minCount = 6, maxCount = 8, rangedRatio = 0f },
             new WaveSettings { minCount = 8, maxCount = 10, rangedRatio = 0.35f },
@@ -38,6 +37,7 @@ namespace Game.Enemies
         public bool AllWavesCleared { get; private set; }
 
         public event Action WavesCleared;
+        public event Action<ArenaEnemy> EnemyKilled;
 
         private void FixedUpdate()
         {
@@ -79,6 +79,7 @@ namespace Game.Enemies
                 pendingMelee--;
 
             living.Add(enemy);
+            //跟踪敌人死亡事件，方便统计存活数量和击杀数
             enemy.Killed += OnEnemyKilled;
         }
 
@@ -106,6 +107,7 @@ namespace Game.Enemies
 
             enemy.Killed -= OnEnemyKilled;
             KillCount++;
+            EnemyKilled?.Invoke(enemy);
         }
 
         private void OnDestroy()

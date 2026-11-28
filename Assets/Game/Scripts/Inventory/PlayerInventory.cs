@@ -108,8 +108,7 @@ namespace Game.Inventory
 
         public void Start()
         {
-            AddItem("scrap_iron", 25);
-            AddItem("iron_bow", 1);
+            AddItem("flashlight", 1);
         }
     }
 }

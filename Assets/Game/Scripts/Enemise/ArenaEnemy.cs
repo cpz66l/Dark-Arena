@@ -64,6 +64,8 @@ namespace Game.Enemies
         private Vector2 PlayerHitPoint =>
             playerCollider.transform.TransformPoint(playerCollider.offset);
 
+        public EnemyKind Kind => kind;
+
         public event Action<ArenaEnemy> Killed;
 
         private void Awake()

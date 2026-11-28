@@ -33,6 +33,14 @@ MonoBehaviour:
     displayName: "\u94C1\u5F13"
     icon: {fileID: 21300000, guid: 852927eb9a2dce34e86b54af3b4ea9fe, type: 3}
     stackLimit: 1
+  - id: cell
+    displayName: "\u7535\u6C60"
+    icon: {fileID: 21300000, guid: e1757d99108fb2c4eb3d6240fbd25799, type: 3}
+    stackLimit: 5
+  - id: flashlight
+    displayName: "\u624B\u7535\u7B52"
+    icon: {fileID: 21300000, guid: c48f123b43841374a830a2ad90ee3e0f, type: 3}
+    stackLimit: 1
   loot:
   - enemy: 0
     itemId: scrap_iron
@@ -49,6 +57,11 @@ MonoBehaviour:
     chance: 0.2
     minQuantity: 1
     maxQuantity: 1
+  - enemy: 0
+    itemId: cell
+    chance: 0.15
+    minQuantity: 1
+    maxQuantity: 1
   - enemy: 1
     itemId: feather_arrow
     chance: 1
@@ -57,5 +70,10 @@ MonoBehaviour:
   - enemy: 1
     itemId: iron_bow
     chance: 0.12
+    minQuantity: 1
+    maxQuantity: 1
+  - enemy: 1
+    itemId: flashlight
+    chance: 0.1
     minQuantity: 1
     maxQuantity: 1

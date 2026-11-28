@@ -4339,6 +4339,7 @@ GameObject:
   - component: {fileID: 301848431}
   - component: {fileID: 301848430}
   - component: {fileID: 301848432}
+  - component: {fileID: 301848433}
   m_Layer: 0
   m_Name: EnemySpawner
   m_TagString: Untagged
@@ -4420,6 +4421,26 @@ MonoBehaviour:
   - minCount: 4
     maxCount: 4
     rangedRatio: 0.45
+--- !u!114 &301848433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 301848429}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e88f4082033dd964ab39081034bfc8be, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  director: {fileID: 301848432}
+  catalog: {fileID: 11400000, guid: aafda23e2bfe9e74b94231636685dc9e, type: 2}
+  combatPool: {fileID: 2008186822}
+  dropPrefab: {fileID: 5881700508383524218, guid: 9f2d1050d6f022141b51dc9a536c4073, type: 3}
+  wallMask:
+    serializedVersion: 2
+    m_Bits: 256
+  scatterDistance: 0.65
 --- !u!1 &302137035
 GameObject:
   m_ObjectHideFlags: 0
