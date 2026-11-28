@@ -28,6 +28,7 @@ namespace Game.Player
         //只读状态属性，外部只读访问
         public bool IsMoving => moveInput.sqrMagnitude > 0f && body.velocity.sqrMagnitude > 0.01f;
         public bool IsRolling => rollTimeRemaining > 0f;
+        public bool HasQueuedRoll => rollQueued;
         public float RollDuration => rollDuration;
 
         private void Awake()

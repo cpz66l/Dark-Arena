@@ -30,6 +30,13 @@ namespace Game.Inventory
 
         public Slot GetSlot(int index) => slots[index];
 
+        public bool HasItem(string itemId) => FindFirstStack(itemId) >= 0;
+
+        public void Start()
+        {
+            AddItem("flashlight", 1);
+        }
+
         // 返回已使用格子数量。
         public int UsedSlotCount
         {
@@ -106,9 +113,31 @@ namespace Game.Inventory
             return false;
         }
 
-        public void Start()
+        // 尝试消耗一个物品
+        public bool TryConsumeOne(string itemId)
         {
-            AddItem("flashlight", 1);
+            int index = FindFirstStack(itemId);
+            if (index < 0)
+                return false;
+
+            Slot slot = slots[index];
+            //如果数量为1，直接清空格子，否则数量减1
+            slots[index] = slot.Quantity == 1 ? default : new Slot(slot.ItemId, slot.Quantity - 1);
+
+            Changed?.Invoke();
+            return true;
+        }
+
+        // 查找指定物品的第一个格子索引
+        private int FindFirstStack(string itemId)
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (!slots[i].IsEmpty && slots[i].ItemId == itemId)
+                    return i;
+            }
+
+            return -1;
         }
     }
 }

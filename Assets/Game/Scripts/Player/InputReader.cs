@@ -16,6 +16,9 @@ namespace Game.Player
         private InputAction roll;
         private InputAction fire;
         private InputAction toggleInventory;
+        private InputAction replaceBattery;
+
+        private FlashlightBattery battery;
 
         private void Awake()
         {
@@ -36,7 +39,10 @@ namespace Game.Player
             roll = gameplay.FindAction("Roll");
             fire = gameplay.FindAction("Fire");
             toggleInventory = gameplay.FindAction("ToggleInventory");
+            replaceBattery = gameplay.FindAction("ReplaceBattery");
+
             weapon = GetComponentInChildren<PlayerWeapon>();
+            battery = GetComponent<FlashlightBattery>();
 
             if (move == null || aim == null || roll == null)
                 enabled = false;
@@ -45,7 +51,10 @@ namespace Game.Player
         private void Update()
         {
             bool gameplayEnabled = move.actionMap.enabled;
-            if (gameplayEnabled && inventoryPanel != null && toggleInventory != null &&
+            // 当背包面板打开时，禁用游戏输入，避免误操作。
+            if (gameplayEnabled && 
+                inventoryPanel != null &&
+                toggleInventory != null &&
                 toggleInventory.WasPressedThisFrame())
                 inventoryPanel.Toggle();
 
@@ -55,12 +64,25 @@ namespace Game.Player
                 return;
             }
 
+            if (battery != null && battery.IsReplacing)
+            {
+                // 换电期间保持鼠标瞄准，暂停移动、翻滚和开火。
+                controller.ApplyInput(Vector2.zero, aim.ReadValue<Vector2>(), false);
+                return;
+            }
+
             bool rollPressed = roll.WasPressedThisFrame();
+
             controller.ApplyInput(
                 move.ReadValue<Vector2>(), aim.ReadValue<Vector2>(), rollPressed);
 
             if (!rollPressed && fire != null && weapon != null && fire.WasPressedThisFrame())
                 weapon.RequestFire();
+
+            // 换电池的输入在翻滚和换电期间被忽略，避免误操作。
+            if (!rollPressed && replaceBattery != null && replaceBattery.WasPressedThisFrame() &&
+                battery != null && battery.TryReplaceBattery())
+                controller.ClearInput();
         }
 
         private void OnDisable()
