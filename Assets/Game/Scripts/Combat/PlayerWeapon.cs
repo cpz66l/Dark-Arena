@@ -49,6 +49,8 @@ namespace Game.Combat
             projectile.Launch(projectilePool, direction, aimPivot.position, damage, CombatTeam.Player);
         }
 
+        public void CancelPendingShot() => shotPending = false;
+
         private void OnDisable()
         {
             shotPending = false;
