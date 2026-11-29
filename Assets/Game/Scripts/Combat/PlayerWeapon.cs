@@ -1,3 +1,4 @@
+using Game.Inventory;
 using Game.Player;
 using Game.Pooling;
 using UnityEngine;
@@ -13,39 +14,26 @@ namespace Game.Combat
         [SerializeField] private int damage = 20;
 
         private PlayerActionPlayer actionPlayer;
+        private PlayerInventory inventory;
         private bool shotPending;
 
-        public int AmmoRemaining { get; private set; }
+        public long AmmoRemaining => inventory.CountItem(WorldAmmoPickup.ItemId);
 
         private void Awake()
         {
             actionPlayer = GetComponentInParent<PlayerActionPlayer>();
-            if (actionPlayer == null || aimPivot == null || muzzle == null ||
-                projectilePrefab == null || projectilePool == null)
-            {
-                enabled = false;
-            }
-        }
-
-        public bool TryAddAmmo(int amount)
-        {
-            if (!isActiveAndEnabled || amount <= 0 || amount > int.MaxValue - AmmoRemaining)
-                return false;
-
-            AmmoRemaining += amount;
-            return true;
+            inventory = GetComponentInParent<PlayerInventory>();
         }
 
         public void RequestFire()
         {
-            if (isActiveAndEnabled && AmmoRemaining > 0 && actionPlayer.TryPlayFire())
+            if (AmmoRemaining > 0 && actionPlayer.TryPlayFire())
                 shotPending = true;
         }
 
-        // 一发子弹在动画事件真正出弹时扣除，打断开火前摇不会消耗弹药。
         public void OnFireFrame()
         {
-            if (!isActiveAndEnabled || !shotPending || AmmoRemaining <= 0 || !actionPlayer.IsFiring)
+            if (!shotPending || !actionPlayer.IsFiring)
                 return;
 
             shotPending = false;
@@ -56,12 +44,18 @@ namespace Game.Combat
             PlayerProjectile projectile =
                 projectilePool.RentInactive(projectilePrefab, muzzle.position, rotation);
 
-            AmmoRemaining--;
-            projectile.Launch(projectilePool, direction, aimPivot.position, damage, CombatTeam.Player);
+            // 到实际出弹的动画帧才扣背包弹药。
+            if (!inventory.TryConsumeOne(WorldAmmoPickup.ItemId))
+            {
+                projectilePool.Return(projectile);
+                return;
+            }
+
+            projectile.Launch(projectilePool, direction, aimPivot.position,
+                damage, CombatTeam.Player);
         }
 
         public void CancelPendingShot() => shotPending = false;
-
         private void OnDisable() => CancelPendingShot();
     }
 }

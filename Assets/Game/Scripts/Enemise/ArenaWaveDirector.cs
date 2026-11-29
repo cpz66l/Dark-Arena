@@ -32,9 +32,10 @@ namespace Game.Enemies
         private float nextAttemptAt;
 
         public int CurrentWave { get; private set; }
+        public int TotalWaves => waves.Length;
         public int WaveTarget { get; private set; }
         public int KillCount { get; private set; }
-        public int PendingCount => pendingMelee + pendingRanged;
+        public int PendingCount => pendingMelee + pendingRanged; 
         public int AliveCount => living.Count;
         public bool AllWavesCleared { get; private set; }
 

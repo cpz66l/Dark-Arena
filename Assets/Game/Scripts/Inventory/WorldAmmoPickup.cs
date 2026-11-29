@@ -33,17 +33,14 @@ namespace Game.Inventory
 
         private void OnTriggerEnter2D(Collider2D other)
         {
-            if (!IsAvailable || other.attachedRigidbody == null)
+            if (!IsAvailable)
                 return;
 
-            var weapon = other.attachedRigidbody.GetComponentInChildren<PlayerWeapon>();
-            var inventory = other.attachedRigidbody.GetComponentInChildren<PlayerInventory>();
-            if (weapon != null && weapon.TryAddAmmo(ammoAmount))
-            {
-                inventory.AddItem("rifle_ammo", ammoAmount);
+            var inventory = other.GetComponentInParent<PlayerInventory>();
+
+            ammoAmount = inventory.AddItem(ItemId, ammoAmount);
+            if (ammoAmount == 0)
                 ownerPool.Return(this);
-            }
-                
         }
 
         private void OnDisable()

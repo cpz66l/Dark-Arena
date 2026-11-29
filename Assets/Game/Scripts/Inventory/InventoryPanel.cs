@@ -1,4 +1,5 @@
 using UnityEngine;
+using Game.Player;
 
 namespace Game.Inventory
 {
@@ -8,6 +9,8 @@ namespace Game.Inventory
         [SerializeField] private GameObject panel;
         [SerializeField] private RectTransform slotGrid;
         [SerializeField] private TMPro.TMP_Text usedSlotsText;
+        [SerializeField] private CombatHud CombatHUD;
+        [SerializeField] private CanvasGroup BatteryHud;
 
         private readonly InventorySlotView[] views =
             new InventorySlotView[PlayerInventory.Capacity];
@@ -36,7 +39,12 @@ namespace Game.Inventory
 
         public void Toggle() => SetOpen(!panel.activeSelf);
 
-        public void Close() => SetOpen(false);
+        public void Close()
+        {
+            CombatHUD.gameObject.SetActive(true);
+            BatteryHud.alpha = 1.0f;
+            SetOpen(false);
+        }
 
         private void SetOpen(bool open)
         {
@@ -44,6 +52,8 @@ namespace Game.Inventory
                 return;
 
             lastToggleFrame = Time.frameCount;
+            CombatHUD.gameObject.SetActive(!open);
+            BatteryHud.alpha = BatteryHud.alpha == 1.0f ? 0.0f : 1.0f;
             panel.SetActive(open);
             RefreshIfOpen();
         }

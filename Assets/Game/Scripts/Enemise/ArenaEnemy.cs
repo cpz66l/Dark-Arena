@@ -26,6 +26,8 @@ namespace Game.Enemies
         [SerializeField] private int damage = 10;
         [SerializeField] private float HurtDuration = 0.10f;
         [SerializeField] private float HurtScaleBoost = 0.08f;
+        [SerializeField] private float acquireRange = 10f;  // 追踪玩家的最大距离
+        [SerializeField] private float loseRange = 13f;     
         [SerializeField] private AnimationClip deathClip;
 
         [Header("Ranged")]
@@ -44,6 +46,7 @@ namespace Game.Enemies
         private float nextAttackAt;
         private float hitAt;
         private bool hitPending;
+        private bool trackingPlayer;
         private Vector2 attackDirection;
         private Vector2 shotDirection;
 
@@ -130,6 +133,7 @@ namespace Game.Enemies
             nextAttackAt = 0f;
             hitAt = 0f;
             hitPending = false;
+            trackingPlayer = false;
             hurtUntil = 0f;
             returnAt = 0f;
             attackDirection = Vector2.zero;
@@ -150,9 +154,10 @@ namespace Game.Enemies
             Play(idle);
             animator.Update(0f);
 
-            agent.destination = player.transform.position;
-            agent.canMove = true;
-            agent.autoRepath.mode = chaseRepathMode;
+            //出生先停住，等待玩家进入追踪范围
+            agent.destination = Vector3.positiveInfinity;
+            agent.canMove = false;
+            agent.autoRepath.mode = AutoRepathPolicy.Mode.Never;
             agent.enabled = true;
         }
 
@@ -202,11 +207,19 @@ namespace Game.Enemies
 
             if (player.IsDead)
             {
-                phase = Phase.Ready;
-                StopMoving();
-                Play(idle);
+                if (trackingPlayer)
+                    StopTracking();
+
                 return;
             }
+
+            Vector2 hitPoint = PlayerHitPoint;
+            Vector2 toPlayer = hitPoint - body.position;
+
+            
+            if (!UpdateTracking(toPlayer.sqrMagnitude))
+                return;     
+            //若怪物不追踪则不执行后续逻辑
 
             if (phase == Phase.Windup)
             {
@@ -231,17 +244,18 @@ namespace Game.Enemies
                 return;
             }
 
-            Vector2 hitPoint = PlayerHitPoint;
-            Vector2 toPlayer = hitPoint - body.position;
+            //是否在攻击范围内且能看到玩家
             bool inRange = toPlayer.sqrMagnitude <= attackRange * attackRange
                 && CanSee(hitPoint);
 
             if (!inRange)
             {
+                //不能攻击则使用寻路代理追踪玩家
                 ChasePlayer();
                 return;
             }
 
+            //在攻击范围内，停止移动，面向玩家，准备攻击
             StopMoving();
             Face(toPlayer);
             if (now < nextAttackAt)
@@ -249,7 +263,7 @@ namespace Game.Enemies
                 Play(idle);
                 return;
             }
-
+            //攻击
             phase = Phase.Windup;
             phaseUntil = now + windup;
             attackDirection = toPlayer.normalized;
@@ -369,6 +383,38 @@ namespace Game.Enemies
             //将归还时间设置为死亡动画播放完毕后再加上一个小的缓冲时间，确保动画播放完整
             returnAt = Time.time + deathClip.length + 0.05f;
             Killed?.Invoke(this);
+        }
+
+        //更新追踪状态
+        private bool UpdateTracking(float distanceSquared)
+        {
+            //如果敌人正在追踪玩家，则使用 loseRange，否则使用 acquireRange来决定追不追
+            float range = trackingPlayer
+                ? loseRange
+                : acquireRange;
+
+            if (distanceSquared <= range * range)
+            {
+                trackingPlayer = true;
+                return true;
+            }
+
+            if (trackingPlayer)
+                StopTracking();
+
+            return false;
+        }
+
+        private void StopTracking()
+        {
+            trackingPlayer = false;
+            phase = Phase.Ready;
+            hitPending = false;
+
+            StopMoving();
+            agent.destination = Vector3.positiveInfinity;
+            agent.SetPath(null);
+            Play(idle);
         }
     }
 }
