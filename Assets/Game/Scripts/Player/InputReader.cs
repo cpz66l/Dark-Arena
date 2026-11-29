@@ -20,6 +20,9 @@ namespace Game.Player
 
         private FlashlightBattery battery;
 
+        private bool isVictory;
+        private int blockedInputFrame = -1;
+
         private void Awake()
         {
             controller = GetComponent<ArenaPlayerController>();
@@ -50,6 +53,9 @@ namespace Game.Player
 
         private void Update()
         {
+            if (Time.timeScale == 0f || Time.frameCount == blockedInputFrame)
+                return;
+
             bool gameplayEnabled = move.actionMap.enabled;
             // 当背包面板打开时，禁用游戏输入，避免误操作。
             if (gameplayEnabled && 
@@ -71,6 +77,12 @@ namespace Game.Player
                 return;
             }
 
+            if (isVictory)
+            {
+                controller.ApplyInput(move.ReadValue<Vector2>(), aim.ReadValue<Vector2>(), false);
+                return;
+            }
+
             bool rollPressed = roll.WasPressedThisFrame();
 
             controller.ApplyInput(
@@ -79,7 +91,7 @@ namespace Game.Player
             if (!rollPressed && fire != null && weapon != null && fire.WasPressedThisFrame())
                 weapon.RequestFire();
 
-            // 换电池的输入在翻滚和换电期间被忽略，避免误操作。
+            // 换电池，输入在翻滚和换电期间被忽略，避免误操作。
             if (!rollPressed && replaceBattery != null && replaceBattery.WasPressedThisFrame() &&
                 battery != null && battery.TryReplaceBattery())
                 controller.ClearInput();
@@ -100,6 +112,25 @@ namespace Game.Player
 
             if (weapon != null)
                 weapon.CancelPendingShot();
+        }
+
+        public void PrepareForPause()
+        {
+            controller.ClearInput();
+            if (inventoryPanel != null)
+                inventoryPanel.Close();
+        }
+
+        public void BlockGameplayInputThisFrame() => blockedInputFrame = Time.frameCount;
+
+        //
+        public void EnterVictoryMode()
+        {
+            isVictory = true;
+            ClearGameplayInput();
+
+            if (inventoryPanel != null)
+                inventoryPanel.Close();
         }
     }
 }

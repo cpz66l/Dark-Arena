@@ -8,7 +8,6 @@ namespace Game.Player
         [SerializeField] private ArenaRun arenaRun;
         [SerializeField] private UnityEngine.UI.Slider chargeSlider;
         [SerializeField] private TMPro.TMP_Text promptText;
-        [SerializeField] private TMPro.TMP_Text resultText;
 
         private void LateUpdate()
         {
@@ -21,16 +20,6 @@ namespace Game.Player
             if (promptText.text != prompt)
                 promptText.text = prompt;
 
-            string result = arenaRun.Result switch
-            {
-                ArenaRun.RunResult.Won => "胜利",
-                ArenaRun.RunResult.OutOfHealth => "本局结束 · 生命耗尽",
-                ArenaRun.RunResult.OutOfPower => "本局结束 · 电量耗尽",
-                _ => ""
-            };
-
-            if (resultText.text != result)
-                resultText.text = result;
         }
     }
 }

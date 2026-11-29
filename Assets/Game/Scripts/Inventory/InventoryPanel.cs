@@ -39,12 +39,7 @@ namespace Game.Inventory
 
         public void Toggle() => SetOpen(!panel.activeSelf);
 
-        public void Close()
-        {
-            CombatHUD.gameObject.SetActive(true);
-            BatteryHud.alpha = 1.0f;
-            SetOpen(false);
-        }
+        public void Close() => SetOpen(false);
 
         private void SetOpen(bool open)
         {
@@ -53,7 +48,7 @@ namespace Game.Inventory
 
             lastToggleFrame = Time.frameCount;
             CombatHUD.gameObject.SetActive(!open);
-            BatteryHud.alpha = BatteryHud.alpha == 1.0f ? 0.0f : 1.0f;
+            BatteryHud.alpha = open ? 0f : 1f;
             panel.SetActive(open);
             RefreshIfOpen();
         }
