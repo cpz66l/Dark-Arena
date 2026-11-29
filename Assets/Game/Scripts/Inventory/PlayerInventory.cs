@@ -30,6 +30,7 @@ namespace Game.Inventory
         private bool slotsRestored;
 
         public event Action Changed;
+        public event Action CapacityExceeded;
 
         public Slot GetSlot(int index) => slots[index];
 
@@ -137,6 +138,10 @@ namespace Game.Inventory
 
             if (remaining != quantity)
                 Changed?.Invoke();
+
+            if (remaining > 0)
+                CapacityExceeded?.Invoke();
+
             return remaining;
         }
 
