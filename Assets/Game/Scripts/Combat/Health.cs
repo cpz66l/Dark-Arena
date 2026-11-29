@@ -81,6 +81,14 @@ namespace Game.Combat
 
         public void ResetForSpawn() => SetHealth(maxHealth);
 
+        public void RestoreCurrentHealth(int value)
+        {
+            if (value <= 0 || value > maxHealth)
+                throw new ArgumentOutOfRangeException(nameof(value), "Saved health must be between 1 and MaxHealth.");
+
+            SetHealth(value);
+        }
+
         private void SetHealth(int value)
         {
             if (CurrentHealth == value)

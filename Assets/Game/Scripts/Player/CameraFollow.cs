@@ -38,6 +38,14 @@ namespace Game.Player
             shakeDuration = duration;
         }
 
+        public void SnapToTarget()
+        {
+            Vector3 destination = target.position;
+            destination.z = followPosition.z;
+            followPosition = destination;
+            LateUpdate();
+        }
+
         private void LateUpdate()
         {
             float aspect = followCamera.aspect;

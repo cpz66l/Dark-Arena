@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Persistence;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -42,6 +43,91 @@ namespace Game.Enemies
         public event Action WavesCleared;
         public event Action<int> WaveStarted;
         public event Action<ArenaEnemy> EnemyKilled;
+        public event Action WaveRestored;
+
+        public WaveSave CaptureSave()
+        {
+            var enemies = new EnemySave[living.Count];
+            int i = 0;
+            foreach (ArenaEnemy enemy in living)
+                enemies[i++] = enemy.CaptureSave();
+
+            return new WaveSave
+            {
+                currentWave = CurrentWave,
+                waveTarget = WaveTarget,
+                killCount = KillCount,
+                pendingMelee = pendingMelee,
+                pendingRanged = pendingRanged,
+                spawnDelay = Mathf.Max(0f, nextAttemptAt - Time.time),
+                enemies = enemies
+            };
+        }
+
+        public void ValidateSave(WaveSave save)
+        {
+            if (save == null)
+                throw new ArgumentNullException(nameof(save));
+
+            if (save.currentWave < 0 || save.currentWave > TotalWaves || save.killCount < 0 ||
+                save.pendingMelee < 0 || save.pendingRanged < 0 || save.enemies == null ||
+                save.spawnDelay < 0f || float.IsNaN(save.spawnDelay) || float.IsInfinity(save.spawnDelay))
+            {
+                throw new ArgumentException("Invalid saved wave counters or timing.", nameof(save));
+            }
+
+            long remaining = (long)save.pendingMelee + save.pendingRanged + save.enemies.Length;
+            if (save.currentWave == 0)
+            {
+                if (remaining != 0 || save.waveTarget != 0 || save.killCount != 0 || save.spawnDelay != 0f)
+                    throw new ArgumentException("A saved arena before its first wave cannot have wave progress.", nameof(save));
+                return;
+            }
+
+            long killedThisWave = save.waveTarget - remaining;
+            if (save.waveTarget <= 0 || killedThisWave < 0 || save.killCount < killedThisWave ||
+                (save.currentWave == 1 && save.killCount != killedThisWave))
+            {
+                throw new ArgumentException("Saved wave counts do not match its remaining enemies.", nameof(save));
+            }
+
+            foreach (EnemySave enemy in save.enemies)
+                spawner.ValidateEnemySave(enemy);
+        }
+
+        public void RestoreSave(WaveSave save)
+        {
+            ValidateSave(save);
+            if (CurrentWave != 0 || PendingCount != 0 || AliveCount != 0 || AllWavesCleared)
+                throw new InvalidOperationException("Wave saves must be restored before the arena starts.");
+
+            try
+            {
+                foreach (EnemySave enemy in save.enemies)
+                    RegisterLiving(spawner.RestoreEnemy(enemy));
+            }
+            catch
+            {
+                // 任何一只恢复失败时，都归还该批次已借出的敌人。
+                foreach (ArenaEnemy enemy in living)
+                {
+                    enemy.Killed -= OnEnemyKilled;
+                    spawner.ReturnRestoredEnemy(enemy);
+                }
+                living.Clear();
+                throw;
+            }
+
+            CurrentWave = save.currentWave;
+            WaveTarget = save.waveTarget;
+            KillCount = save.killCount;
+            pendingMelee = save.pendingMelee;
+            pendingRanged = save.pendingRanged;
+            nextAttemptAt = Time.time + save.spawnDelay;
+
+            // 只刷新读者。真正开始下一波时才由 WaveStarted 发放补给。
+            WaveRestored?.Invoke();
+        }
 
         private void FixedUpdate()
         {
@@ -82,9 +168,14 @@ namespace Game.Enemies
             else
                 pendingMelee--;
 
-            living.Add(enemy);
-            //跟踪敌人死亡事件，方便统计存活数量和击杀数
-            enemy.Killed += OnEnemyKilled;
+            RegisterLiving(enemy);
+        }
+
+        private void RegisterLiving(ArenaEnemy enemy)
+        {
+            // 每只敌人在本次借出期间只订阅一次死亡事件。
+            if (living.Add(enemy))
+                enemy.Killed += OnEnemyKilled;
         }
 
         private void BeginWave()

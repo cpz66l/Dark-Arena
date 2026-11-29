@@ -1,3 +1,4 @@
+using Game.Persistence;
 using UnityEngine;
 using System;
 
@@ -26,6 +27,8 @@ namespace Game.Inventory
         // 空格也保留编号，后续 UI 和存档可以按同一格子索引读取。
         private readonly Slot[] slots = new Slot[Capacity];
 
+        private bool slotsRestored;
+
         public event Action Changed;
 
         public Slot GetSlot(int index) => slots[index];
@@ -46,7 +49,37 @@ namespace Game.Inventory
 
         public void Start()
         {
-            AddItem("flashlight", 1);
+            if (!slotsRestored)
+                AddItem("flashlight", 1);
+        }
+
+        public void ValidateSavedSlots(SlotSave[] savedSlots)
+        {
+            if (savedSlots == null || savedSlots.Length > Capacity)
+                throw new ArgumentException("背包存档的格子数据无效。");
+
+            var occupied = new bool[Capacity];
+            foreach (var slot in savedSlots)
+            {
+                if (slot.index < 0 || slot.index >= Capacity || occupied[slot.index] ||
+                    !TryGetItem(slot.itemId, out var item) ||
+                    slot.quantity <= 0 || slot.quantity > item.stackLimit)
+                {
+                    throw new ArgumentException("背包存档含有无效的格索引、物品或数量。");
+                }
+
+                occupied[slot.index] = true;
+            }
+        }
+
+        public void RestoreSavedSlots(SlotSave[] savedSlots)
+        {
+            Array.Clear(slots, 0, slots.Length);
+            foreach (var slot in savedSlots)
+                slots[slot.index] = new Slot(slot.itemId, slot.quantity);
+
+            slotsRestored = true;
+            Changed?.Invoke();
         }
 
         // 返回已使用格子数量。

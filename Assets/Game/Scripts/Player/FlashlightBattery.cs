@@ -19,6 +19,8 @@ namespace Game.Player
         private float remainingSeconds;
         private bool draining = true;
 
+        public float RemainingSeconds => remainingSeconds;
+        public float FullBatterySeconds => fullBatterySeconds;
         public float Charge01 => remainingSeconds / fullBatterySeconds;
         public bool IsLow => remainingSeconds > 0f && Charge01 <= lowChargeThreshold;
         public bool HasSpare => inventory.HasItem(BatteryItemId);
@@ -59,6 +61,12 @@ namespace Game.Player
             remainingSeconds = fullBatterySeconds;
             actions.PlayBatterySwap();
             return true;
+        }
+
+        public void RestoreRemainingSeconds(float seconds)
+        {
+            remainingSeconds = seconds;
+            draining = true;
         }
 
         public void StopDraining() => draining = false;

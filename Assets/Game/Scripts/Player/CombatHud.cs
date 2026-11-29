@@ -31,6 +31,7 @@ namespace Game.Player
             inventory.Changed += RefreshInventory;
             waveDirector.WaveStarted += OnWaveStarted;
             waveDirector.EnemyKilled += OnEnemyKilled;
+            waveDirector.WaveRestored += RefreshWave;
 
             RefreshHealth(health.CurrentHealth, health.MaxHealth);
             RefreshInventory();
@@ -43,6 +44,7 @@ namespace Game.Player
             inventory.Changed -= RefreshInventory;
             waveDirector.WaveStarted -= OnWaveStarted;
             waveDirector.EnemyKilled -= OnEnemyKilled;
+            waveDirector.WaveRestored -= RefreshWave;
         }
 
         private void RefreshHealth(int current, int max)

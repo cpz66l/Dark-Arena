@@ -25,7 +25,7 @@ namespace Game.Player
         private void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard.escapeKey.wasPressedThisFrame && arenaRun.Result == ArenaRun.RunResult.Playing)
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && arenaRun.Result == ArenaRun.RunResult.Playing)
             {
                 ApplyPause(!arenaRun.IsPaused);
             }

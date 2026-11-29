@@ -30,6 +30,11 @@ namespace Game.Player
         public bool IsRolling => rollTimeRemaining > 0f;
         public bool HasQueuedRoll => rollQueued;
         public float RollDuration => rollDuration;
+        public Vector2 SavedPosition => body.position;
+        public float AimDegrees => aimPivot.eulerAngles.z;
+        public float RollReadyDelay => IsRolling
+            ? rollTimeRemaining + Mathf.Max(0f, rollCooldown)
+            : rollCooldownRemaining;
 
         private void Awake()
         {
@@ -108,6 +113,23 @@ namespace Game.Player
             }
 
             body.velocity = IsRolling ? rollDirection * rollSpeed : moveInput * moveSpeed;
+        }
+
+        public void RestorePose(Vector2 position, float aimDegrees, float rollReadyDelay)
+        {
+            ClearInput();
+            rollTimeRemaining = 0f;
+            rollCooldownRemaining = rollReadyDelay;
+            body.position = position;
+            Vector3 worldPosition = transform.position;
+            transform.position = new Vector3(position.x, position.y, worldPosition.z);
+            body.velocity = Vector2.zero;
+            body.angularVelocity = 0f;
+            aimPivot.rotation = Quaternion.Euler(0f, 0f, aimDegrees);
+            aimDirection = aimPivot.up;
+
+            if (cameraFollow != null && cameraFollow.isActiveAndEnabled)
+                cameraFollow.SnapToTarget();
         }
 
         public void StopControl()

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Game.Combat;
 using Game.Enemies;
+using Game.Persistence;
 using Game.Pooling;
 using Pathfinding;
 using UnityEngine;
@@ -26,6 +28,7 @@ namespace Game.Inventory
         [SerializeField] private LayerMask wallMask;
 
         private readonly Dictionary<Transform, Component> ground = new();
+        private readonly Dictionary<string, Transform> pointsById = new();
         private readonly List<Transform> candidates = new();
         private readonly List<Collider2D> nearbyPickups = new();
         private readonly List<WorldLootPickup> activeLoot = new();
@@ -35,20 +38,25 @@ namespace Game.Inventory
 
         private Transform player;
         private PlayerInventory inventory;
+        private Dictionary<string, ItemLootCatalog.Item> itemsById;
         private ItemLootCatalog.Item ammoItem;
         private ItemLootCatalog.Item cellItem;
         private int pendingAmmoPacks;
         private bool cellPending = true;
         private Transform lastCellSpot;
         private float nextCheck;
-        private float emptySince = -1f;
+        private float emergencyDueAt = -1f;
 
         private void Awake()
         {
             player = weapon.GetComponentInParent<Rigidbody2D>().transform;
             inventory = player.GetComponent<PlayerInventory>();
-            ammoItem = catalog.Items.First(item => item.id == WorldAmmoPickup.ItemId);
-            cellItem = catalog.Items.First(item => item.id == "cell");
+            itemsById = catalog.Items.ToDictionary(item => item.id);
+            ammoItem = itemsById[WorldAmmoPickup.ItemId];
+            cellItem = itemsById["cell"];
+
+            foreach (Transform point in supplyPoints)
+                pointsById.Add(point.name, point);
         }
 
         private void OnEnable() => waves.WaveStarted += QueueWaveSupplies;
@@ -77,15 +85,143 @@ namespace Game.Inventory
 
             if (cellPending && CanSpawnMapCell() && PickSpot(excluded: lastCellSpot) is Transform cellSpot)
             {
-                var cell = pool.RentInactive(cellPrefab, cellSpot.position, Quaternion.identity);
-                ground[cellSpot] = cell;
                 lastCellSpot = cellSpot;
                 cellPending = false;
-                cell.Spawn(pool, cellItem, 1, QueueNextMapCell);
+                SpawnPickup(cellItem, 1, cellSpot.position, cellSpot);
             }
 
             CheckEmergencyAmmo();
         }
+
+        public SupplySave CaptureSave()
+        {
+            pool.GetComponentsInChildren(false, activeLoot);
+            pool.GetComponentsInChildren(false, activeAmmo);
+            var pickups = new List<PickupSave>(activeLoot.Count + activeAmmo.Count);
+
+            foreach (WorldLootPickup pickup in activeLoot)
+            {
+                if (!pickup.IsAvailable)
+                    continue;
+
+                pickups.Add(new PickupSave
+                {
+                    itemId = pickup.ItemId,
+                    quantity = pickup.RemainingQuantity,
+                    position = pickup.transform.position,
+                    supplyPointId = pickup.SupplyPointId
+                });
+            }
+
+            foreach (WorldAmmoPickup pickup in activeAmmo)
+            {
+                if (!pickup.IsAvailable)
+                    continue;
+
+                pickups.Add(new PickupSave
+                {
+                    itemId = WorldAmmoPickup.ItemId,
+                    quantity = pickup.RemainingQuantity,
+                    position = pickup.transform.position,
+                    supplyPointId = pickup.SupplyPointId
+                });
+            }
+
+            return new SupplySave
+            {
+                pendingAmmoPacks = pendingAmmoPacks,
+                cellPending = cellPending,
+                lastCellPointId = lastCellSpot != null ? lastCellSpot.name : null,
+                emergencyDelay = emergencyDueAt < 0f ? -1f
+                    : Mathf.Clamp(emergencyDueAt - Time.time, 0f, ResupplyDelay),
+                pickups = pickups.ToArray()
+            };
+        }
+
+        public void ValidateSave(SupplySave save)
+        {
+            if (save == null || save.pickups == null)
+                throw new InvalidDataException("补给存档缺少拾取物列表。");
+
+            float delay = save.emergencyDelay;
+            if (save.pendingAmmoPacks < 0 || !IsFinite(delay) ||
+                (delay < 0f && delay != -1f) || delay > ResupplyDelay)
+                throw new InvalidDataException("补给配额或应急倒计时无效。");
+
+            if (!string.IsNullOrEmpty(save.lastCellPointId) &&
+                !pointsById.ContainsKey(save.lastCellPointId))
+                throw new InvalidDataException($"找不到上次电池的点位 {save.lastCellPointId}。");
+
+            var occupiedPoints = new HashSet<string>();
+            string mapCellPointId = null;
+            foreach (PickupSave pickup in save.pickups)
+            {
+                if (pickup.quantity <= 0 || !IsFinite(pickup.position.sqrMagnitude))
+                    throw new InvalidDataException("存档拾取物的数量或坐标无效。");
+
+                string itemId = pickup.itemId;
+                if (string.IsNullOrEmpty(itemId) || !itemsById.ContainsKey(itemId))
+                    throw new InvalidDataException($"找不到存档拾取物 {itemId}。");
+
+                string pointId = pickup.supplyPointId;
+                if (string.IsNullOrEmpty(pointId))
+                    continue;
+
+                if (!pointsById.ContainsKey(pointId) || !occupiedPoints.Add(pointId))
+                    throw new InvalidDataException($"存档补给点 {pointId} 不存在或被重复占用。");
+
+                if (itemId == cellItem.id)
+                {
+                    if (mapCellPointId != null || pickup.quantity != 1)
+                        throw new InvalidDataException("存档中的地图电池数量无效。");
+
+                    mapCellPointId = pointId;
+                }
+                else if (itemId != WorldAmmoPickup.ItemId)
+                {
+                    throw new InvalidDataException($"物品 {itemId} 不能占用地图补给点。");
+                }
+            }
+
+            if (mapCellPointId == null && !save.cellPending ||
+                mapCellPointId != null && (save.cellPending || mapCellPointId != save.lastCellPointId))
+                throw new InvalidDataException("地图电池和待补给状态不一致。");
+        }
+
+        // 读档协调器先验证快照并冻结对局，再直接重建本次租出的地面物品。
+        public void RestoreSave(SupplySave save)
+        {
+            pool.GetComponentsInChildren(false, activeLoot);
+            foreach (WorldLootPickup pickup in activeLoot)
+            {
+                if (pickup.IsAvailable)
+                    pool.Return(pickup);
+            }
+
+            pool.GetComponentsInChildren(false, activeAmmo);
+            foreach (WorldAmmoPickup pickup in activeAmmo)
+            {
+                if (pickup.IsAvailable)
+                    pool.Return(pickup);
+            }
+
+            ground.Clear();
+            pendingAmmoPacks = save.pendingAmmoPacks;
+            cellPending = save.cellPending;
+            lastCellSpot = string.IsNullOrEmpty(save.lastCellPointId)
+                ? null : pointsById[save.lastCellPointId];
+            emergencyDueAt = save.emergencyDelay < 0f ? -1f : Time.time + save.emergencyDelay;
+            nextCheck = Time.time;
+
+            foreach (PickupSave pickup in save.pickups)
+            {
+                Transform spot = string.IsNullOrEmpty(pickup.supplyPointId)
+                    ? null : pointsById[pickup.supplyPointId];
+                SpawnPickup(itemsById[pickup.itemId], pickup.quantity, pickup.position, spot);
+            }
+        }
+
+        private static bool IsFinite(float value) => !float.IsInfinity(value) && !float.IsNaN(value);
 
         private bool CanSpawnMapCell()
         {
@@ -109,25 +245,25 @@ namespace Game.Inventory
         {
             if (weapon.AmmoRemaining > 0 || waves.PendingCount + waves.AliveCount == 0)
             {
-                emptySince = -1f;
+                emergencyDueAt = -1f;
                 return;
             }
 
             GraphNode playerNode = NodeAt(player.position);
             if (playerNode == null || HasReachableAmmo(playerNode))
             {
-                emptySince = -1f;
+                emergencyDueAt = -1f;
                 return;
             }
 
-            if (emptySince < 0f)
-                emptySince = Time.time;
+            if (emergencyDueAt < 0f)
+                emergencyDueAt = Time.time + ResupplyDelay;
 
-            if (Time.time - emptySince >= ResupplyDelay &&
+            if (Time.time >= emergencyDueAt &&
                 PickSpot(playerNode) is Transform spot)
             {
                 SpawnAmmo(spot);
-                emptySince = -1f;
+                emergencyDueAt = -1f;
             }
         }
 
@@ -170,17 +306,40 @@ namespace Game.Inventory
 
         private bool IsOccupied(Transform spot)
         {
-            // 电池 Prefab 和战利品共用。对象换到别处重新借出后，释放原点位。
-            return ground.TryGetValue(spot, out Component item) &&
-                item != null && item.gameObject.activeInHierarchy &&
-                (item.transform.position - spot.position).sqrMagnitude < 0.0025f;
+            if (!ground.TryGetValue(spot, out Component item) || item == null)
+                return false;
+
+            // 对象被敌方掉落重新借出时不会带原点位，旧占用记录随即失效。
+            return item switch
+            {
+                WorldLootPickup loot => loot.IsAvailable && loot.SupplyPointId == spot.name,
+                WorldAmmoPickup ammo => ammo.IsAvailable && ammo.SupplyPointId == spot.name,
+                _ => false
+            };
         }
 
-        private void SpawnAmmo(Transform spot)
+        private void SpawnAmmo(Transform spot) =>
+            SpawnPickup(ammoItem, AmmoPerPack, spot.position, spot);
+
+        private void SpawnPickup(ItemLootCatalog.Item item, int quantity, Vector3 position, Transform spot)
         {
-            var ammo = pool.RentInactive(ammoPrefab, spot.position, Quaternion.identity);
-            ground[spot] = ammo;
-            ammo.Spawn(pool, ammoItem, AmmoPerPack);
+            string pointId = spot != null ? spot.name : null;
+            Component instance;
+            if (item.id == WorldAmmoPickup.ItemId)
+            {
+                var ammo = pool.RentInactive(ammoPrefab, position, Quaternion.identity);
+                ammo.Spawn(pool, item, quantity, pointId);
+                instance = ammo;
+            }
+            else
+            {
+                var loot = pool.RentInactive(cellPrefab, position, Quaternion.identity);
+                loot.Spawn(pool, item, quantity, spot != null ? QueueNextMapCell : null, pointId);
+                instance = loot;
+            }
+
+            if (spot != null)
+                ground[spot] = instance;
         }
 
         private bool IsReachable(GraphNode from, Vector3 position)

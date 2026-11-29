@@ -1,4 +1,5 @@
 using Game.Combat;
+using Game.Persistence;
 using Game.Pooling;
 using Pathfinding;
 using System;
@@ -115,6 +116,28 @@ namespace Game.Enemies
             GetComponent<AIPath>().enabled = false;
             gameObject.SetActive(true);
             ResetForSpawn();
+        }
+
+        internal EnemySave CaptureSave()
+        {
+            Vector2 position = body.position;
+            return new EnemySave
+            {
+                kind = (int)kind,
+                health = health.CurrentHealth,
+                position = new Vector3(position.x, position.y, transform.position.z),
+                rotation = body.rotation,
+                facingAngle = facing.eulerAngles.z,
+                trackingPlayer = trackingPlayer
+            };
+        }
+
+        internal void RestoreSave(EnemySave save)
+        {
+            // 载入后保留追踪状态，从普通待机重新判定下一次攻击。
+            health.RestoreCurrentHealth(save.health);
+            facing.rotation = Quaternion.Euler(0f, 0f, save.facingAngle);
+            trackingPlayer = save.trackingPlayer;
         }
 
         private void Start()

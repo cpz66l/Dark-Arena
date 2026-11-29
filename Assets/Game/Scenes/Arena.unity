@@ -5313,6 +5313,7 @@ MonoBehaviour:
   arenaScene: Arena
   mainMenuScene: MainMenu
   arenaRun: {fileID: 925729058}
+  continueButton: {fileID: 0}
 --- !u!114 &251940866
 MonoBehaviour:
   m_ObjectHideFlags: 0

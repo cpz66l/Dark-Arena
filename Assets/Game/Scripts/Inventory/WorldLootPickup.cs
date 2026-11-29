@@ -14,14 +14,19 @@ namespace Game.Inventory
         private PrefabPool ownerPool;
         private Action onCollected;
 
-        public bool IsAvailableItem(string id) =>
-            isActiveAndEnabled && ownerPool != null && quantity > 0 && itemId == id;
+        public string ItemId => itemId;
+        public int RemainingQuantity => quantity;
+        public string SupplyPointId { get; private set; }
+        public bool IsAvailable => isActiveAndEnabled && ownerPool != null && quantity > 0;
+
+        public bool IsAvailableItem(string id) => IsAvailable && itemId == id;
 
         public void Spawn(PrefabPool pool, ItemLootCatalog.Item item, int amount,
-            Action onCollected = null)
+            Action onCollected = null, string supplyPointId = null)
         {
             ownerPool = pool;
             this.onCollected = onCollected;
+            SupplyPointId = supplyPointId;
             itemId = item.id;
             quantity = amount;
             iconRenderer.sprite = item.icon;
@@ -52,6 +57,7 @@ namespace Game.Inventory
         {
             ownerPool = null;
             onCollected = null;
+            SupplyPointId = null;
             itemId = null;
             quantity = 0;
             iconRenderer.sprite = null;
