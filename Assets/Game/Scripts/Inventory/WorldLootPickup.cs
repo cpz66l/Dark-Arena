@@ -1,3 +1,4 @@
+using System;
 using Game.Pooling;
 using UnityEngine;
 
@@ -11,10 +12,16 @@ namespace Game.Inventory
         [SerializeField] private int quantity;
 
         private PrefabPool ownerPool;
+        private Action onCollected;
 
-        public void Spawn(PrefabPool pool, ItemLootCatalog.Item item, int amount)
+        public bool IsAvailableItem(string id) =>
+            isActiveAndEnabled && ownerPool != null && quantity > 0 && itemId == id;
+
+        public void Spawn(PrefabPool pool, ItemLootCatalog.Item item, int amount,
+            Action onCollected = null)
         {
             ownerPool = pool;
+            this.onCollected = onCollected;
             itemId = item.id;
             quantity = amount;
             iconRenderer.sprite = item.icon;
@@ -32,13 +39,19 @@ namespace Game.Inventory
 
             // AddItem 返回装不下的数量，直接作为地上剩余量。
             quantity = inventory.AddItem(itemId, quantity);
-            if (quantity == 0)
-                ownerPool.Return(this);
+            if (quantity != 0)
+                return;
+
+            // Return clears the callback for the next lease.
+            Action collected = onCollected;
+            ownerPool.Return(this);
+            collected?.Invoke();
         }
 
         private void OnDisable()
         {
             ownerPool = null;
+            onCollected = null;
             itemId = null;
             quantity = 0;
             iconRenderer.sprite = null;

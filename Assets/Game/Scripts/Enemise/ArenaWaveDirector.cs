@@ -17,6 +17,8 @@ namespace Game.Enemies
         [SerializeField] private ArenaEnemySpawner spawner;
         [Min(0.02f)]
         [SerializeField] private float spawnInterval = 0.25f;
+        [SerializeField, Min(0f)] private float firstWaveDelay = 8f;
+        [SerializeField, Min(0f)] private float waveBreak = 3f;
         [SerializeField] private WaveSettings[] waves =
         {
             new WaveSettings { minCount = 6, maxCount = 8, rangedRatio = 0f },
@@ -37,6 +39,7 @@ namespace Game.Enemies
         public bool AllWavesCleared { get; private set; }
 
         public event Action WavesCleared;
+        public event Action<int> WaveStarted;
         public event Action<ArenaEnemy> EnemyKilled;
 
         private void FixedUpdate()
@@ -93,11 +96,8 @@ namespace Game.Enemies
             WaveTarget = UnityEngine.Random.Range(minimum, maximum + 1);
             pendingRanged = Mathf.RoundToInt(WaveTarget * settings.rangedRatio);
             pendingMelee = WaveTarget - pendingRanged;
-            nextAttemptAt = Time.time;
-
-#if UNITY_EDITOR
-            Debug.Log($"第 {CurrentWave} 波，本波抽到 {WaveTarget} 只敌人。", this);
-#endif
+            nextAttemptAt = Time.time + (CurrentWave == 1 ? firstWaveDelay : waveBreak);
+            WaveStarted?.Invoke(CurrentWave);
         }
 
         private void OnEnemyKilled(ArenaEnemy enemy)

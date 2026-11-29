@@ -32,6 +32,18 @@ namespace Game.Inventory
 
         public bool HasItem(string itemId) => FindFirstStack(itemId) >= 0;
 
+        public long CountItem(string itemId)
+        {
+            long quantity = 0;
+            foreach (Slot slot in slots)
+            {
+                if (slot.ItemId == itemId)
+                    quantity += slot.Quantity;
+            }
+
+            return quantity;
+        }
+
         public void Start()
         {
             AddItem("flashlight", 1);

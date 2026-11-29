@@ -41,6 +41,10 @@ MonoBehaviour:
     displayName: "\u624B\u7535\u7B52"
     icon: {fileID: 21300000, guid: c48f123b43841374a830a2ad90ee3e0f, type: 3}
     stackLimit: 1
+  - id: rifle_ammo
+    displayName: "\u6B65\u67AA\u5B50\u5F39"
+    icon: {fileID: 21300000, guid: 37dcd4c0ae93cc34e9a3a2cb255b9657, type: 3}
+    stackLimit: 30
   loot:
   - enemy: 0
     itemId: scrap_iron
@@ -59,7 +63,7 @@ MonoBehaviour:
     maxQuantity: 1
   - enemy: 0
     itemId: cell
-    chance: 0.15
+    chance: 0.1
     minQuantity: 1
     maxQuantity: 1
   - enemy: 1
@@ -73,7 +77,7 @@ MonoBehaviour:
     minQuantity: 1
     maxQuantity: 1
   - enemy: 1
-    itemId: flashlight
-    chance: 0.1
+    itemId: rifle_ammo
+    chance: 0.15
     minQuantity: 1
-    maxQuantity: 1
+    maxQuantity: 3
