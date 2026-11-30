@@ -5,6 +5,7 @@ using Game.Combat;
 using Game.Enemies;
 using Game.Inventory;
 using Game.Persistence;
+using Game.Performance;
 using Game.Player;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -32,6 +33,8 @@ namespace Game
 
         public event Action<RunResult> Finished;
 
+        private bool IsStressScene => gameObject.scene.name == ArenaStressRun.SceneName;
+
         private void Awake()
         {
             inputReader = playerHealth.GetComponent<InputReader>();
@@ -43,6 +46,9 @@ namespace Game
 
         private void Start()
         {
+            if (IsStressScene)
+                return;
+
             RunSnapshot snapshot = SceneMenuActions.TakePendingContinue();
             if (snapshot == null)
                 return;
@@ -106,6 +112,9 @@ namespace Game
 
         public bool TrySaveRun()
         {
+            if (IsStressScene)
+                return true;
+
             if (Result != RunResult.Playing)
                 return TryDiscardRunSave();
 
@@ -151,7 +160,7 @@ namespace Game
 
         public bool TryDiscardRunSave()
         {
-            if (!hasPersistedRun)
+            if (IsStressScene || !hasPersistedRun)
                 return true;
 
             try

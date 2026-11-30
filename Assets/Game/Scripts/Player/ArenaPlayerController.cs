@@ -35,6 +35,16 @@ namespace Game.Player
         public float RollReadyDelay => IsRolling
             ? rollTimeRemaining + Mathf.Max(0f, rollCooldown)
             : rollCooldownRemaining;
+        public float RollReady01
+        {
+            get
+            {
+                if (IsRolling)
+                    return 0f;
+
+                return rollCooldown > 0f ? Mathf.Clamp01(1f - rollCooldownRemaining / rollCooldown) : 1f;
+            }
+        }
 
         private void Awake()
         {

@@ -1,5 +1,6 @@
 using Game.Combat;
 using Game.Persistence;
+using Game.Performance;
 using Game.Pooling;
 using Pathfinding;
 using System;
@@ -50,6 +51,12 @@ namespace Game.Enemies
         private bool trackingPlayer;
         private Vector2 attackDirection;
         private Vector2 shotDirection;
+        private ArenaStressRun stressRun;
+        private Seeker stressSeeker;
+        private double stressRequestAt = -1d;
+        private int sharedPathVersion;
+        private int sharedRouteSlot;
+        private Vector2 stressSpawnPosition;
 
         //对象池
         private PrefabPool ownerPool;
@@ -69,6 +76,9 @@ namespace Game.Enemies
             playerCollider.transform.TransformPoint(playerCollider.offset);
 
         public EnemyKind Kind => kind;
+        internal bool StressChasing => trackingPlayer && phase == Phase.Ready && agent.canMove;
+        internal bool StressAttacking => phase == Phase.Windup || phase == Phase.Strike;
+        internal bool StressParticipated { get; private set; }
 
         public event Action<ArenaEnemy> Killed;
 
@@ -106,7 +116,7 @@ namespace Game.Enemies
             }
         }
 
-        public void Spawn(Health target, PrefabPool pool)
+        public void Spawn(Health target, PrefabPool pool, ArenaStressRun stress = null)
         {
             player = target;
             ownerPool = pool;
@@ -115,7 +125,25 @@ namespace Game.Enemies
             // 先停住 AI，等本次的出生位置和目的地都设置好再求路。
             GetComponent<AIPath>().enabled = false;
             gameObject.SetActive(true);
+            stressRun = stress;
+            sharedPathVersion = -1;
+            StressParticipated = false;
             ResetForSpawn();
+
+            if (stressRun != null)
+            {
+                stressSpawnPosition = body.position;
+                if (stressRun.UsesSharedPaths)
+                {
+                    sharedRouteSlot = stressRun.TakeRouteSlot();
+                }
+                else
+                {
+                    stressSeeker = GetComponent<Seeker>();
+                    stressSeeker.pathCallback += OnStressPathCompleted;
+                    agent.onSearchPath += OnStressPathRequested;
+                }
+            }
         }
 
         internal EnemySave CaptureSave()
@@ -205,6 +233,14 @@ namespace Game.Enemies
         {
             health.Damaged -= OnDamaged;
             health.Died -= OnDied;
+            if (stressSeeker != null)
+            {
+                CancelStressPath();
+                stressSeeker.pathCallback -= OnStressPathCompleted;
+                agent.onSearchPath -= OnStressPathRequested;
+                stressSeeker = null;
+            }
+            stressRun = null;
         }
 
         private void FixedUpdate()
@@ -235,6 +271,10 @@ namespace Game.Enemies
 
                 return;
             }
+
+            if (stressRun != null && !StressParticipated &&
+                (body.position - stressSpawnPosition).sqrMagnitude > 0.0025f)
+                StressParticipated = true;
 
             Vector2 hitPoint = PlayerHitPoint;
             Vector2 toPlayer = hitPoint - body.position;
@@ -288,6 +328,7 @@ namespace Game.Enemies
             }
             //攻击
             phase = Phase.Windup;
+            StressParticipated = true;
             phaseUntil = now + windup;
             attackDirection = toPlayer.normalized;
             Play(attackPre, 1f / windup);
@@ -313,6 +354,7 @@ namespace Game.Enemies
         // 近战攻击判定和远程发射
         private void ResolveAttack()
         {
+            stressRun?.CountAttack(kind);
             if (kind == EnemyKind.Ranged)
             {
                 float angle = Mathf.Atan2(shotDirection.y, shotDirection.x) * Mathf.Rad2Deg;
@@ -344,7 +386,21 @@ namespace Game.Enemies
         private void ChasePlayer()
         {
             agent.destination = player.transform.position;
-            if (!agent.canMove)
+            if (stressRun != null && stressRun.UsesSharedPaths)
+            {
+                agent.canMove = true;
+                int version = stressRun.SharedVersion;
+                if (version > 0 && version != sharedPathVersion &&
+                    (sharedPathVersion < 0 || stressRun.CanRefreshRoute(sharedRouteSlot)))
+                {
+                    // Translate the shared route into a path for the existing movement component.
+                    ABPath path = stressRun.TraceSharedPath(body.position);
+                    sharedPathVersion = version;
+                    if (path != null)
+                        agent.SetPath(path);
+                }
+            }
+            else if (!agent.canMove)
             {
                 agent.canMove = true;
                 agent.autoRepath.mode = chaseRepathMode;
@@ -363,6 +419,7 @@ namespace Game.Enemies
 
             agent.canMove = false;
             agent.autoRepath.mode = AutoRepathPolicy.Mode.Never;
+            sharedPathVersion = -1;
             body.velocity = Vector2.zero;
         }
 
@@ -383,6 +440,31 @@ namespace Game.Enemies
             currentAnimation = state;
         }
 
+        private void OnStressPathRequested()
+        {
+            CancelStressPath();
+            stressRequestAt = Time.realtimeSinceStartupAsDouble;
+            stressRun.PathRequested();
+        }
+
+        private void OnStressPathCompleted(Path path)
+        {
+            if (stressRequestAt < 0d)
+                return;
+
+            stressRun.PathFinished(Time.realtimeSinceStartupAsDouble - stressRequestAt, !path.error);
+            stressRequestAt = -1d;
+        }
+
+        private void CancelStressPath()
+        {
+            if (stressRequestAt < 0d)
+                return;
+
+            stressRequestAt = -1d;
+            stressRun.PathCanceled();
+        }
+
         private void OnDamaged(DamageInfo _)
         {
             if (health.IsDead)
@@ -398,6 +480,7 @@ namespace Game.Enemies
             phase = Phase.Dead;
             hitPending = false;
             body.velocity = Vector2.zero;
+            CancelStressPath();
             agent.enabled = false;
             body.simulated = false;
             animator.transform.localScale = normalScale;
@@ -415,6 +498,8 @@ namespace Game.Enemies
             float range = trackingPlayer
                 ? loseRange
                 : acquireRange;
+            if (stressRun != null)
+                range = stressRun.TrackingRange;
 
             if (distanceSquared <= range * range)
             {
@@ -436,6 +521,7 @@ namespace Game.Enemies
 
             StopMoving();
             agent.destination = Vector3.positiveInfinity;
+            CancelStressPath();
             agent.SetPath(null);
             Play(idle);
         }

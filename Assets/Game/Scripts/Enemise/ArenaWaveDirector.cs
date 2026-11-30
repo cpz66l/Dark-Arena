@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Persistence;
+using Game.Performance;
 using UnityEngine;
 
 namespace Game.Enemies
@@ -33,7 +34,8 @@ namespace Game.Enemies
         private float nextAttemptAt;
 
         public int CurrentWave { get; private set; }
-        public int TotalWaves => waves.Length;
+        private bool stressMode;
+        public int TotalWaves => stressMode ? 1 : waves.Length;
         public int WaveTarget { get; private set; }
         public int KillCount { get; private set; }
         public int PendingCount => pendingMelee + pendingRanged; 
@@ -127,6 +129,28 @@ namespace Game.Enemies
 
             // 只刷新读者。真正开始下一波时才由 WaveStarted 发放补给。
             WaveRestored?.Invoke();
+        }
+
+        internal void BeginStress(int count)
+        {
+            stressMode = true;
+            enabled = false;
+            CurrentWave = 1;
+            WaveTarget = count;
+        }
+
+        internal void SpawnStressEnemy(ArenaEnemy.EnemyKind kind, Vector2 position, ArenaStressRun stress) =>
+            RegisterLiving(spawner.SpawnForStress(kind, position, stress));
+
+        internal void CountStressActivity(out int chasing, out int attacking, out int participated)
+        {
+            chasing = attacking = participated = 0;
+            foreach (ArenaEnemy enemy in living)
+            {
+                if (enemy.StressChasing) chasing++;
+                if (enemy.StressAttacking) attacking++;
+                if (enemy.StressParticipated) participated++;
+            }
         }
 
         private void FixedUpdate()

@@ -10,7 +10,7 @@ namespace Game.Player
     {
         private const string BatteryItemId = "cell";
 
-        [SerializeField, Min(1f)] private float fullBatterySeconds = 120f;
+        [SerializeField] private float fullBatterySeconds = 120f;
         [SerializeField, Range(0.01f, 0.99f)] private float lowChargeThreshold = 0.25f;
         [SerializeField] private Light2D[] flashlightLights;
 
@@ -26,7 +26,7 @@ namespace Game.Player
         public bool HasSpare => inventory.HasItem(BatteryItemId);
         public bool IsReplacing => actions.IsReplacingBattery;
 
-        public event Action Depleted;
+        public event Action Depleted;// 电量耗尽
 
         private void Awake()
         {
@@ -40,7 +40,6 @@ namespace Game.Player
             if (!draining)
                 return;
 
-            // 按游戏时间耗电，暂停时 deltaTime 为 0。
             remainingSeconds = Mathf.Max(0f, remainingSeconds - Time.deltaTime);
             if (remainingSeconds > 0f)
                 return;

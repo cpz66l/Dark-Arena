@@ -11,4 +11,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Game/Scenes/Arena.unity
     guid: e34d825be46899742af508d77820a10f
+  - enabled: 1
+    path: Assets/Game/Scenes/StressArena.unity
+    guid: c70f262f514c44d1bc8c65c61dd1a83f
   m_configObjects: {}

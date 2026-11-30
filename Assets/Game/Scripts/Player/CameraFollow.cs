@@ -5,9 +5,8 @@ namespace Game.Player
     [RequireComponent(typeof(Camera))]
     public sealed class CameraFollow : MonoBehaviour
     {
-        // Arena 地面以世界原点为中心，大小为 48 × 34。
-        private const float MapHalfWidth = 24f;
-        private const float MapHalfHeight = 17f;
+        [SerializeField] private float mapHalfWidth = 24f;
+        [SerializeField] private float mapHalfHeight = 17f;
 
         [SerializeField] private Transform target;
         [SerializeField] private float smoothSpeed = 0.125f;
@@ -49,15 +48,15 @@ namespace Game.Player
         private void LateUpdate()
         {
             float aspect = followCamera.aspect;
-            float maxHalfHeight = Mathf.Min(MapHalfHeight, MapHalfWidth / aspect);
+            float maxHalfHeight = Mathf.Min(mapHalfHeight, mapHalfWidth / aspect);
             float halfHeight = Mathf.Min(defaultOrthographicSize, maxHalfHeight);
 
             if (followCamera.orthographicSize != halfHeight)
                 followCamera.orthographicSize = halfHeight;
 
             // 从地图半宽、半高中扣除视野半宽、半高，得到相机中心的活动范围。
-            float limitX = Mathf.Max(0f, MapHalfWidth - halfHeight * aspect);
-            float limitY = MapHalfHeight - halfHeight;
+            float limitX = Mathf.Max(0f, mapHalfWidth - halfHeight * aspect);
+            float limitY = mapHalfHeight - halfHeight;
 
             Vector3 destination = target.position;
             destination.z = followPosition.z;

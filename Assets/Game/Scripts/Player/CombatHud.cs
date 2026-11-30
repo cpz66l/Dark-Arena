@@ -13,9 +13,11 @@ namespace Game.Player
         [SerializeField] private Health health;
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private ArenaWaveDirector waveDirector;
+        [SerializeField] private ArenaPlayerController playerController;
 
         [Header("玩家状态")]
         [SerializeField] private Slider healthSlider;
+        [SerializeField] private Slider rollCooldownSlider;
         [SerializeField] private TMP_Text healthText;
         [SerializeField] private TMP_Text ammoText;
         [SerializeField] private TMP_Text spareCellsText;
@@ -45,6 +47,12 @@ namespace Game.Player
             waveDirector.WaveStarted -= OnWaveStarted;
             waveDirector.EnemyKilled -= OnEnemyKilled;
             waveDirector.WaveRestored -= RefreshWave;
+        }
+
+        private void LateUpdate()
+        {
+            //更新翻滚冷却进度条
+            rollCooldownSlider.SetValueWithoutNotify(playerController.RollReady01);
         }
 
         private void RefreshHealth(int current, int max)

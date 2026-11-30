@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Combat;
 using Game.Persistence;
+using Game.Performance;
 using Game.Pooling;
 using UnityEngine;
 
@@ -78,13 +79,16 @@ namespace Game.Enemies
 
         internal void ReturnRestoredEnemy(ArenaEnemy enemy) => combatPool.Return(enemy);
 
+        internal ArenaEnemy SpawnForStress(ArenaEnemy.EnemyKind kind, Vector2 position, ArenaStressRun stress) =>
+            SpawnAt(kind, position, Quaternion.identity, stress: stress);
+
         private ArenaEnemy SpawnAt(ArenaEnemy.EnemyKind kind, Vector3 position, Quaternion rotation,
-            EnemySave? save = null)
+            EnemySave? save = null, ArenaStressRun stress = null)
         {
             ArenaEnemy enemy = combatPool.RentInactive(PrefabFor(kind), position, rotation);
             try
             {
-                enemy.Spawn(player, combatPool);
+                enemy.Spawn(player, combatPool, stress);
                 if (save.HasValue)
                     enemy.RestoreSave(save.Value);
                 return enemy;
